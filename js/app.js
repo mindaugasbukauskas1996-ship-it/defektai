@@ -816,7 +816,7 @@ async function renderSettings(targetId) {
           <div class="lbl">Paskyros (užduotis skirstote užduoties kortelėje)</div>
           <ul class="acct-list">${accounts.map(p => `<li><b>${esc(db.profileName(p))}</b> <span class="muted small">${esc(p.email || '')}${p.role === 'admin' ? ' · admin' : ''}</span>
             ${p.id === account.id ? '' : `<label class="chk" title="Ar paskyra gali naudotis programa"><input type="checkbox" data-acc="${esc(p.id)}" ${p.active ? 'checked' : ''}> aktyvi</label>`}
-            ${p.id === account.id || p.role === 'admin' ? '' : `<select class="role-sel" data-role="${esc(p.id)}" title="Inžinierius dirba su defektų aktais, šilumininkas – tik su šilumos punktais"><option value="user" ${p.role === 'user' ? 'selected' : ''}>Inžinierius</option><option value="heat" ${p.role === 'heat' ? 'selected' : ''}>Šilumininkas</option></select>`}
+            ${p.id === account.id ? '' : `<select class="role-sel" data-role="${esc(p.id)}" data-prev="${esc(p.role)}" title="Inžinierius dirba su defektų aktais, šilumininkas – tik su šilumos punktais, administratorius mato ir tvarko viską"><option value="user" ${p.role === 'user' ? 'selected' : ''}>Inžinierius</option><option value="heat" ${p.role === 'heat' ? 'selected' : ''}>Šilumininkas</option><option value="admin" ${p.role === 'admin' ? 'selected' : ''}>Administratorius</option></select>`}
             ${p.id === account.id ? '' : `<a class="btn small ghost" href="${p.role === 'heat' ? `#/sp/silumininkas/${esc(p.id)}` : `#/nustatymai/${esc(p.id)}`}" title="${p.role === 'heat' ? 'Šilumininko vardas, telefonas, kvalifikacijos dokumentas' : 'Keisti šio žmogaus vardą, pareigas, parašą'}">Jo nustatymai</a>`}
             ${p.id === account.id ? '' : `<button class="btn small ghost" type="button" data-reset="${esc(p.id)}" data-name="${esc(db.profileName(p))}" title="Nustatyti naują laikiną slaptažodį">Naujas slaptažodis</button>`}
             ${p.active ? '' : '<span class="tag nc">laukia aktyvavimo</span>'}</li>`).join('')}</ul>
@@ -954,8 +954,14 @@ async function renderSettings(targetId) {
     finally { nuCreate.disabled = false; }
   });
   $$('[data-role]').forEach(sel => sel.addEventListener('change', async () => {
-    try { await db.setProfileRole(sel.dataset.role, sel.value); toast(sel.value === 'heat' ? 'Rolė: šilumininkas' : 'Rolė: inžinierius', 'ok'); }
-    catch (err) { toast(err.message || String(err), 'error', 6000); renderSettings(); }
+    const name = sel.closest('li') ? (sel.closest('li').querySelector('b') || {}).textContent || '' : '';
+    if (sel.value === 'admin' && !await confirmDialog(`Padaryti „${name}“ administratoriumi? Administratorius mato visus duomenis, skirsto užduotis ir gali keisti kitų paskyras.`, 'Padaryti administratoriumi')) { sel.value = sel.dataset.prev; return; }
+    if (sel.dataset.prev === 'admin' && sel.value !== 'admin' && !await confirmDialog(`Nuimti administratoriaus teises vartotojui „${name}“?`, 'Nuimti')) { sel.value = sel.dataset.prev; return; }
+    try {
+      await db.setProfileRole(sel.dataset.role, sel.value);
+      toast({ heat: 'Rolė: šilumininkas', admin: 'Rolė: administratorius' }[sel.value] || 'Rolė: inžinierius', 'ok');
+      sel.dataset.prev = sel.value;
+    } catch (err) { toast(err.message || String(err), 'error', 6000); renderSettings(); }
   }));
   $$('[data-reset]').forEach(b => b.addEventListener('click', async () => {
     if (!await confirmDialog(`Nustatyti naują laikiną slaptažodį vartotojui „${b.dataset.name}“? Senasis nebegalios.`, 'Nustatyti')) return;
