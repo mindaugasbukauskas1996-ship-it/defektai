@@ -22,6 +22,7 @@ ufw --force enable >/dev/null
 echo "== Programa =="
 mkdir -p /opt/pdbis-relay
 curl -fsSL "$RAW" -o /opt/pdbis-relay/server.js
+echo '{"type":"module"}' > /opt/pdbis-relay/package.json      # server.js naudoja ES modulius
 node --check /opt/pdbis-relay/server.js
 
 ENVF=/etc/pdbis-relay.env
